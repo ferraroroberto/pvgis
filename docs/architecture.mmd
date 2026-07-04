@@ -1,0 +1,61 @@
+%% docs/architecture.mmd — this repo's own internal structure.
+%% Hand-authored, not generated — semantic content that can't be crawled the
+%% way the fleet-wide map is. Update this diagram in the same PR as any
+%% material structural change (a new view, a new pipeline, a relocated
+%% module) — same anti-staleness contract as this repo's own `.fleet.toml`
+%% `description` field. See fleet-config's global-CLAUDE.md "Every repo
+%% carries a `.fleet.toml`" section for the general convention.
+
+flowchart TB
+  ENV[".env (gitignored)\nHOME_LAT/LON, HOME_PEAKPOWER_KW,\nHOME_TILT_DEG, HOME_AZIMUTH_DEG, HOME_LOSS_PCT"]
+
+  subgraph core["src/ — business logic, no streamlit import"]
+    CONFIG["config.py\nloads .env, exposes HOME_* defaults,\nPVGIS_API_BASE, ROOT/DATA/LOG dirs"]
+    PVGIS["pvgis.py\nestimate() — typed PVcalc client\n-> PVEstimate / MonthEstimate dataclasses"]
+    LOGGER["logger.py\nget_logger() / stream_to_streamlit()"]
+    PIPELINES["pipelines/\nextension point for batch/CLI runs\n(one run() per file — currently empty)"]
+  end
+  ENV --> CONFIG
+  CONFIG -->|PVGIS_API_BASE| PVGIS
+  CONFIG -.->|not yet used| PIPELINES
+
+  PVCALC["EU JRC PVGIS PVcalc REST API\nre.jrc.ec.europa.eu/api/v5_3/PVcalc\n(external, free, no key)"]
+  PVGIS -->|GET, lat/lon/peakpower/tilt/azimuth| PVCALC
+  PVCALC -->|JSON: outputs.totals + outputs.monthly| PVGIS
+
+  subgraph app["app/ — Streamlit UI (imports from src/, never the reverse)"]
+    APPPY["app.py\nst.set_page_config, sidebar light/dark toggle,\nst.navigation dispatch"]
+    WELCOME["views/welcome.py\nrender() — static landing page"]
+    ESTIMATOR["views/estimator.py\nrender() — location + system form,\ncalls pvgis.estimate(), renders\naltair monthly chart + st.metric"]
+    LIGHTCSS["styles/light.css\nruntime overlay injected by toggle"]
+  end
+  APPPY --> WELCOME
+  APPPY --> ESTIMATOR
+  APPPY -.->|_inject_css when toggled| LIGHTCSS
+  ESTIMATOR -->|"estimate()"| PVGIS
+  CONFIG -->|HOME_* prefill, APP_NAME| APPPY
+  CONFIG -->|HOME_* prefill| ESTIMATOR
+
+  LOGGER -->|get_logger| PVGIS
+  LOGGER -->|get_logger| APPPY
+  LOGGER -->|get_logger| ESTIMATOR
+  LOGDIR["data/logs/app.log\n(rotating file)"]
+  RINGBUF["in-memory ring buffer\n(stream_to_streamlit panel)"]
+  LOGGER --> LOGDIR
+  LOGGER -.-> RINGBUF
+
+  subgraph launch["launchers"]
+    LAPP["launch_app.{bat,sh}\nlocal streamlit run"]
+    LSERVER["launch_server.{bat,sh}\nlocal + Cloudflare Tunnel"]
+  end
+  LAPP --> APPPY
+  LSERVER --> APPPY
+
+  subgraph tests["tests/"]
+    UNIT["test_config.py, test_logger.py,\ntest_pvgis.py (stubs PVcalc HTTP\nagainst a fixture — hermetic)"]
+    E2E["e2e/ — pytest-playwright smoke test,\nforce-restarts streamlit via\n_streamlit_lifecycle.py before asserting"]
+  end
+  UNIT --> CONFIG
+  UNIT --> LOGGER
+  UNIT --> PVGIS
+  E2E --> APPPY

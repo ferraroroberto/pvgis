@@ -52,3 +52,7 @@ Optional. Lives at `tests/e2e/`. **Don't create the folder until the first regre
 Streamlit app that estimates a house's solar-PV output via the EU JRC **PVGIS** non-interactive API (`PVcalc`) — free, no API key. It is a thin API *client*, not a fork of the PVGIS server (which would need terabyte-scale radiation databases). The API client lives in `src/pvgis.py`; the UI is the `PV Estimator` view in `app/views/`.
 
 House-specific inputs (coordinates, system size) live in `.env` (gitignored) and feed `src/config.py`'s `HOME_*` defaults — the repo is public, so never commit real coordinates. See `README.md` for setup, layout, and usage.
+
+## Internal architecture
+
+[`docs/architecture.mmd`](docs/architecture.mmd) is a hand-authored Mermaid diagram of this repo's own internal structure (`src/` business logic, the PVGIS `PVcalc` external dependency, `app/` Streamlit UI, launchers, tests) — the per-repo counterpart to the fleet-wide diagram `/system-map` generates for `fleet-config`. Update it in the same PR as any material structural change (a new view, a new pipeline, a relocated module) — same anti-staleness contract as this repo's own `.fleet.toml` `description` field. It is not auto-generated.
