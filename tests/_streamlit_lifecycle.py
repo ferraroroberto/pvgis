@@ -33,6 +33,8 @@ STREAMLIT_E2E_PORT = 8773
 
 _HEALTH_TIMEOUT = 30.0
 
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+
 
 def port_is_in_use(port: int) -> bool:
     """True if something accepts TCP connections on 127.0.0.1:port."""
@@ -47,6 +49,7 @@ def _listening_pids(port: int) -> List[str]:
         out = subprocess.run(
             ["netstat", "-ano", "-p", "TCP"],
             capture_output=True, text=True, check=False,
+            creationflags=_NO_WINDOW,
         ).stdout
         pids = set()
         for line in out.splitlines():
@@ -73,6 +76,7 @@ def kill_streamlit_on_port(port: int) -> None:
                 subprocess.run(
                     ["taskkill", "/F", "/PID", pid],
                     capture_output=True, check=False,
+                    creationflags=_NO_WINDOW,
                 )
             else:
                 subprocess.run(["kill", "-9", pid], capture_output=True, check=False)
@@ -127,6 +131,7 @@ def ensure_fresh_streamlit(port: int = STREAMLIT_E2E_PORT) -> str:
             "--browser.gatherUsageStats", "false",
         ],
         cwd=str(_ROOT),
+        creationflags=_NO_WINDOW,
     )
     base_url = f"http://localhost:{port}"
     if not _wait_until(lambda: _health_ok(base_url), timeout=_HEALTH_TIMEOUT):
