@@ -16,6 +16,13 @@ def test_app_boots_and_renders_welcome(streamlit_app: str, page: Page) -> None:
     # Streamlit hydrates client-side; wait for the app shell, then assert the
     # default Welcome view rendered its title (app/views/welcome.py).
     page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=20_000)
+    # `/_stcore/health` only proves the server process is up — the client can
+    # still be mid initial script run, showing the "Running..." rerun banner
+    # (stStatusWidget), when the assertion below would otherwise fire against
+    # a stale/empty DOM. Wait for that banner to leave the DOM first (#18).
+    page.wait_for_selector(
+        '[data-testid="stStatusWidget"]', timeout=20_000, state="detached"
+    )
     expect(
         page.get_by_role("heading", name="Welcome to", exact=False)
     ).to_be_visible(timeout=10_000)
