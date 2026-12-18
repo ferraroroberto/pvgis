@@ -16,7 +16,7 @@ Estimate the solar-PV output of a house using the EU Joint Research Centre's **[
 ## Setup
 
 ```powershell
-cd E:\automation\pvgis
+cd ~/.fleet/root/pvgis
 python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 copy .env.example .env      # then edit .env with your house's details
