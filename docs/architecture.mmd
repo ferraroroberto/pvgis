@@ -12,6 +12,7 @@ flowchart TB
   subgraph core["src/ — business logic, no streamlit import"]
     CONFIG["config.py\nloads .env, exposes HOME_* defaults,\nPVGIS_API_BASE, ROOT/DATA/LOG dirs"]
     PVGIS["pvgis.py\nestimate() — typed PVcalc client\n-> PVEstimate / MonthEstimate dataclasses"]
+    SAFEOUT["safe_outbound.py\nvendored SSRF-safe fetch\n(checks every hop, pins the address)"]
     LOGGER["logger.py\nget_logger() / stream_to_streamlit()"]
     PIPELINES["pipelines/\nextension point for batch/CLI runs\n(one run() per file — currently empty)"]
   end
@@ -20,8 +21,9 @@ flowchart TB
   CONFIG -.->|not yet used| PIPELINES
 
   PVCALC["EU JRC PVGIS PVcalc REST API\nre.jrc.ec.europa.eu/api/v5_3/PVcalc\n(external, free, no key)"]
-  PVGIS -->|GET, lat/lon/peakpower/tilt/azimuth| PVCALC
-  PVCALC -->|JSON: outputs.totals + outputs.monthly| PVGIS
+  PVGIS --> SAFEOUT
+  SAFEOUT -->|GET, lat/lon/peakpower/tilt/azimuth| PVCALC
+  PVCALC -->|JSON: outputs.totals + outputs.monthly| SAFEOUT
 
   subgraph app["app/ — Streamlit UI (imports from src/, never the reverse)"]
     APPPY["app.py\nst.set_page_config, sidebar light/dark toggle,\nst.navigation dispatch"]
@@ -52,7 +54,7 @@ flowchart TB
   LSERVER --> APPPY
 
   subgraph tests["tests/"]
-    UNIT["test_config.py, test_logger.py,\ntest_pvgis.py (stubs PVcalc HTTP\nagainst a fixture — hermetic)"]
+    UNIT["test_config.py, test_logger.py,\ntest_pvgis.py (stubs the fetch\nagainst a fixture — hermetic),\nsecurity/ contract tests"]
     E2E["e2e/ — pytest-playwright smoke test,\nforce-restarts streamlit via\n_streamlit_lifecycle.py before asserting"]
   end
   UNIT --> CONFIG

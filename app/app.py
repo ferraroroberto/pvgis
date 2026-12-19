@@ -59,7 +59,7 @@ _STYLES_DIR = Path(__file__).resolve().parent / "styles"
 def _inject_css(filename: str) -> None:
     """Read a stylesheet from app/styles/ and inject it into the page."""
     css = (_STYLES_DIR / filename).read_text(encoding="utf-8")
-    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    st.html(f"<style>{css}</style>")
 
 
 # ---------------------------------------------------------------------------

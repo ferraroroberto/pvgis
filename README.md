@@ -7,7 +7,7 @@ Estimate the solar-PV output of a house using the EU Joint Research Centre's **[
 ## What it does
 
 - **`app/`** — Streamlit UI: a `PV Estimator` view (location + system form → yearly/monthly charts) and a welcome page.
-- **`src/pvgis.py`** — typed client for the PVGIS `PVcalc` endpoint; parses totals and the 12-month profile into dataclasses.
+- **`src/pvgis.py`** — typed client for the PVGIS `PVcalc` endpoint; parses totals and the 12-month profile into dataclasses. The request goes through `src/safe_outbound.py` (SSRF-safe fetch), since `PVGIS_API_BASE` is env-configurable.
 - **`src/config.py`** — env-driven settings loaded from `.env`; your house's coordinates live there and stay out of git.
 - An **elegant logger** (`src/logger.py`) writing to terminal (color-coded), a rotating file at `data/logs/app.log`, and an in-memory ring buffer any view can stream live via `stream_to_streamlit()` — all from one `log.info(...)`.
 - Dark theme by default (`app/.streamlit/config.toml`) + a runtime light-mode toggle.
@@ -96,6 +96,7 @@ launch_server.{bat,sh}
 & .\.venv\Scripts\python.exe -m pytest tests/e2e              # e2e only
 ```
 
+- **Gate** — `& .\.venv\Scripts\python.exe scripts/run_ratchets.py --tests .\.venv\Scripts\python.exe -m pytest -q --ignore=tests/e2e` runs the enabled ratchets (security: `docs/security-ratchet.md`, baseline `.ratchets/security.json`, kept empty) around the unit tests. It needs `semgrep`, `pip-audit` and `gitleaks` on `PATH`; a missing tool exits 3, never a pass.
 - **Unit** (`tests/test_*.py`) — hermetic. `test_pvgis.py` stubs the HTTP call against a fixture mirroring the real `PVcalc` JSON, so it runs offline.
 - **Headless e2e** (`tests/e2e/`) — `pytest-playwright`. The `streamlit_app` fixture force-restarts Streamlit against the code on disk (`tests/_streamlit_lifecycle.py`), so it can never pass against a stale process. Expand per the regression-suite rules in `CLAUDE.md`. The e2e port is `STREAMLIT_E2E_PORT` in `tests/_streamlit_lifecycle.py`.
 

@@ -7,10 +7,11 @@ monthly.fixed, inputs.location).
 
 from __future__ import annotations
 
-import pytest
-import requests
+import json
 
-from src import pvgis
+import pytest
+
+from src import pvgis, safe_outbound
 
 _FAKE_RESPONSE = {
     "inputs": {"location": {"latitude": 40.4, "longitude": -3.7, "elevation": 603}},
@@ -34,28 +35,22 @@ _FAKE_RESPONSE = {
 }
 
 
-class _FakeResponse:
-    def __init__(self, payload: dict, status: int = 200) -> None:
-        self._payload = payload
-        self.status_code = status
-        self.text = "ok"
+def _fake_fetch(payload: dict, status: int = 200):
+    """Stand in for ``safe_outbound.fetch`` so no request leaves the test."""
 
-    @property
-    def ok(self) -> bool:
-        return self.status_code < 400
+    def fetch(url: str, **_kwargs: object) -> safe_outbound.Response:
+        return safe_outbound.Response(
+            status=status,
+            headers={},
+            body=json.dumps(payload).encode("utf-8"),
+            url=url,
+        )
 
-    def raise_for_status(self) -> None:
-        if not self.ok:
-            raise requests.HTTPError(f"{self.status_code}")
-
-    def json(self) -> dict:
-        return self._payload
+    return fetch
 
 
 def test_estimate_parses_totals_and_months(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        pvgis.requests, "get", lambda *a, **k: _FakeResponse(_FAKE_RESPONSE)
-    )
+    monkeypatch.setattr(pvgis.safe_outbound, "fetch", _fake_fetch(_FAKE_RESPONSE))
 
     result = pvgis.estimate(lat=40.4, lon=-3.7, peakpower=4.0)
 
@@ -69,9 +64,7 @@ def test_estimate_parses_totals_and_months(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_estimate_raises_on_http_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        pvgis.requests, "get", lambda *a, **k: _FakeResponse({}, status=400)
-    )
+    monkeypatch.setattr(pvgis.safe_outbound, "fetch", _fake_fetch({}, status=400))
 
-    with pytest.raises(requests.HTTPError):
+    with pytest.raises(pvgis.PVGISHTTPError):
         pvgis.estimate(lat=999.0, lon=999.0, peakpower=4.0)
