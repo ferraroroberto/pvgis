@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import altair as alt
 import pandas as pd
-import requests
 import streamlit as st
 
 from src import get_logger
@@ -21,7 +20,8 @@ from src.config import (
     HOME_PEAKPOWER_KW,
     HOME_TILT_DEG,
 )
-from src.pvgis import estimate
+from src.pvgis import PVGISHTTPError, estimate
+from src.safe_outbound import OutboundRefused
 
 log = get_logger("ui.estimator")
 
@@ -114,14 +114,14 @@ def render() -> None:
                 mountingplace=mounting,
                 pvtech=_PVTECH[tech_label],
             )
-    except requests.HTTPError as exc:
+    except PVGISHTTPError as exc:
         log.warning("PVGIS rejected the request: %s", exc)
         st.error(
             "PVGIS could not process that request. Check the coordinates are "
             "inside its coverage area (Europe, Africa, most of Asia/Americas)."
         )
         return
-    except requests.RequestException as exc:
+    except (OutboundRefused, OSError) as exc:
         log.error("PVGIS request failed: %s", exc)
         st.error(f"Could not reach PVGIS: {exc}")
         return

@@ -11,12 +11,12 @@ Docs: https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-infor
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
-import requests
-
-from src import get_logger
+from src import get_logger, safe_outbound
 from src.config import PVGIS_API_BASE
 
 log = get_logger("pvgis")
@@ -25,6 +25,14 @@ MONTH_NAMES = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ]
+
+
+class PVGISHTTPError(Exception):
+    """PVGIS answered with a non-2xx status; ``status`` is the HTTP code."""
+
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(f"PVGIS returned HTTP {status}: {detail}")
+        self.status = status
 
 
 @dataclass
@@ -82,8 +90,11 @@ def estimate(
         A :class:`PVEstimate` with totals and the 12-month profile.
 
     Raises:
-        requests.HTTPError: on a non-2xx response (e.g. coordinates outside
+        PVGISHTTPError: on a non-2xx response (e.g. coordinates outside
             the PVGIS coverage area).
+        safe_outbound.OutboundRefused: if ``PVGIS_API_BASE`` names a
+            non-public address or a redirect leaves the public network.
+        OSError: on a connection failure or timeout.
     """
     params = {
         "lat": lat,
@@ -101,12 +112,17 @@ def estimate(
         lat, lon, peakpower, angle, aspect,
     )
 
-    resp = requests.get(f"{PVGIS_API_BASE}/PVcalc", params=params, timeout=timeout)
-    if not resp.ok:
+    # PVGIS_API_BASE comes from the environment, so the fetch goes through the
+    # SSRF-safe helper rather than a bare HTTP client.
+    resp = safe_outbound.fetch(
+        f"{PVGIS_API_BASE}/PVcalc?{urlencode(params)}", timeout=timeout
+    )
+    if not 200 <= resp.status < 300:
         # PVGIS puts a human-readable reason in the body for bad inputs.
-        log.error("PVcalc failed (%s): %s", resp.status_code, resp.text[:200])
-    resp.raise_for_status()
-    data = resp.json()
+        detail = resp.body[:200].decode("utf-8", errors="replace")
+        log.error("PVcalc failed (%s): %s", resp.status, detail)
+        raise PVGISHTTPError(resp.status, detail)
+    data = json.loads(resp.body)
 
     totals = data["outputs"]["totals"]["fixed"]
     monthly_raw = data["outputs"]["monthly"]["fixed"]
