@@ -1,10 +1,12 @@
 """Remote-control security contract for this app.
 
 The only outbound fetch is the PVGIS ``PVcalc`` call in ``src/pvgis.py``, routed through
-``src/safe_outbound.py``. The app has no webhook route and no WebSocket ticket, so the replay and
-single-use-ticket contract checks do not apply. Contract: docs/security-ratchet.md
-("Safe remote control"); the checks: tests/security/_security_contract.py.
+``src/safe_outbound.py``. Contract: docs/security-ratchet.md ("Safe remote control"); the checks:
+tests/security/_security_contract.py.
 """
+
+# security-contract-exempt: replay: the app serves no webhook route; it only calls PVGIS outbound and Streamlit serves the UI
+# security-contract-exempt: ticket: the app mints no socket ticket and has no WebSocket route of its own; Streamlit's built-in socket carries no app-issued credential
 
 from __future__ import annotations
 
