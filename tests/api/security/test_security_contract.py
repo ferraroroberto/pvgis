@@ -2,7 +2,7 @@
 
 The only outbound fetch is the PVGIS ``PVcalc`` call in ``src/pvgis.py``, routed through
 ``src/safe_outbound.py``. Contract: docs/security-ratchet.md ("Safe remote control"); the checks:
-tests/security/_security_contract.py.
+tests/api/security/_security_contract.py.
 """
 
 # security-contract-exempt: replay: the app serves no webhook route; it only calls PVGIS outbound and Streamlit serves the UI
