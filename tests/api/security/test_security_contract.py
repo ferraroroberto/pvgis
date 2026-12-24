@@ -2,7 +2,7 @@
 
 The only outbound fetch is the PVGIS ``PVcalc`` call in ``src/pvgis.py``, routed through
 ``src/safe_outbound.py``. Contract: docs/security-ratchet.md ("Safe remote control"); the checks:
-tests/security/_security_contract.py.
+tests/api/security/_security_contract.py.
 """
 
 # security-contract-exempt: replay: the app serves no webhook route; it only calls PVGIS outbound and Streamlit serves the UI
@@ -14,7 +14,7 @@ import pytest
 
 from src import pvgis
 from src.safe_outbound import OutboundRefused, fetch
-from tests.security._security_contract import assert_redirect_to_metadata_refused
+from tests.api.security._security_contract import assert_redirect_to_metadata_refused
 
 
 def test_a_redirect_to_the_metadata_address_is_refused() -> None:
